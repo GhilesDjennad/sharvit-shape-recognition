@@ -59,6 +59,82 @@ std::vector<Features> initRandomSamples(const Dataset& data, int k, std::mt19937
     return centroids;
 }
 
+// Étape 1 (init k-means++, complément hors cours) : des centres de départ bien écartés.
+// 1er centre tiré uniformément ; chaque centre suivant est tiré avec la probabilité
+// P(x) = D(x)^2 / somme des D^2, où D(x) = distance de x au centre déjà choisi le plus proche.
+std::vector<Features> initKMeansPlusPlus(const Dataset& data, int k, std::mt19937& rng) {
+    const int n = static_cast<int>(data.size());
+    std::vector<bool> isChosen(n, false);
+    std::vector<Features> centroids;
+
+    // 1er centre : une forme au hasard, uniformément
+    std::uniform_int_distribution<int> uniformIndex(0, n - 1);
+    const int first = uniformIndex(rng);
+    isChosen[first] = true;
+    centroids.push_back(data[first].features);
+
+    // minD2[i] = D(x_i)^2 : distance au carré au centre choisi le plus proche
+    std::vector<double> minD2(n);
+    for (int i = 0; i < n; ++i) {
+        minD2[i] = squaredDistance(data[i].features, data[first].features);
+    }
+
+    while (static_cast<int>(centroids.size()) < k) {
+        double total = 0.0;  // somme des D^2
+        for (int i = 0; i < n; ++i) {
+            total += minD2[i];
+        }
+
+        int next = -1;
+        if (total > 0.0) {
+            // Tirage proportionnel à D^2 : on tire u uniforme dans [0, total[,
+            // puis on parcourt les cumuls D^2 jusqu'à dépasser u.
+            // Une forme avec D = 0 (déjà centre, ou identique à un centre) n'est jamais tirée.
+            std::uniform_real_distribution<double> uniformReal(0.0, total);
+            const double u = uniformReal(rng);
+            double cumulative = 0.0;
+            for (int i = 0; i < n; ++i) {
+                cumulative += minD2[i];
+                if (minD2[i] > 0.0 && cumulative > u) {
+                    next = i;
+                    break;
+                }
+            }
+            // Sécurité contre les arrondis (u très proche de total) : dernière forme de poids > 0
+            if (next == -1) {
+                for (int i = n - 1; i >= 0; --i) {
+                    if (minD2[i] > 0.0) {
+                        next = i;
+                        break;
+                    }
+                }
+            }
+        } else {
+            // Somme des D^2 nulle : toutes les formes restantes sont identiques aux centres
+            // déjà choisis, le tirage proportionnel est impossible.
+            // On tire uniformément une forme parmi celles non encore choisies comme centre.
+            std::vector<int> candidates;
+            for (int i = 0; i < n; ++i) {
+                if (!isChosen[i]) {
+                    candidates.push_back(i);
+                }
+            }
+            // k <= n garantit qu'il reste au moins un candidat
+            std::uniform_int_distribution<int> uniformCandidate(
+                0, static_cast<int>(candidates.size()) - 1);
+            next = candidates[uniformCandidate(rng)];
+        }
+
+        isChosen[next] = true;
+        centroids.push_back(data[next].features);
+        // Mise à jour de D(x)^2 avec le nouveau centre
+        for (int i = 0; i < n; ++i) {
+            minD2[i] = std::min(minD2[i], squaredDistance(data[i].features, data[next].features));
+        }
+    }
+    return centroids;
+}
+
 // Numéro du centre le plus proche de x.
 // En cas d'égalité, on garde le plus petit numéro (inégalité stricte) : règle déterministe.
 int nearestCentroid(const Features& x, const std::vector<Features>& centroids) {
@@ -139,7 +215,7 @@ KMeansResult kmeans(const Dataset& data, int k, int maxIterations, unsigned seed
     if (init == KMeansInit::RandomSamples) {
         result.centroids = initRandomSamples(data, k, rng);
     } else {
-        throw std::logic_error("kmeans : initialisation k-means++ pas encore implémentée");
+        result.centroids = initKMeansPlusPlus(data, k, rng);
     }
 
     // -1 = "pas encore affecté" : la première affectation change donc forcément

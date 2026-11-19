@@ -110,6 +110,75 @@ void testErrors() {
     CHECK_THROWS(rf::kmeans(makeDataset({{1, 2}, {3}}), 1, 100, 0));  // dimensions différentes
 }
 
+void testKMeansPlusPlus1D() {
+    // Même résultat que l'init aléatoire sur l'exemple de l'annexe
+    const rf::Dataset data = example1D();
+    for (unsigned seed = 0; seed < 10; ++seed) {
+        rf::KMeansResult r = rf::kmeans(data, 2, 100, seed, rf::KMeansInit::KMeansPlusPlus);
+        CHECK(r.assignment[0] == r.assignment[2]);
+        CHECK(r.assignment[3] == r.assignment[5]);
+        CHECK(r.assignment[0] != r.assignment[3]);
+        CHECK_NEAR(r.sse, 4.0, kEps);
+    }
+}
+
+void testKMeansPlusPlusNeverPicksZeroWeight() {
+    // {0, 0, 0, 5}, k = 2. Si le 1er centre est 0, les autres 0 ont D = 0 :
+    // seul 5 peut être tiré. Si le 1er centre est 5, le 2e est forcément un 0.
+    // Donc k-means++ trouve TOUJOURS {0,0,0} / {5}, J_e = 0.
+    // (L'init aléatoire, elle, peut tirer deux 0 et échouer.)
+    const rf::Dataset data = makeDataset({{0}, {0}, {0}, {5}});
+    for (unsigned seed = 0; seed < 20; ++seed) {
+        rf::KMeansResult r = rf::kmeans(data, 2, 100, seed, rf::KMeansInit::KMeansPlusPlus);
+        CHECK(r.assignment[0] == r.assignment[1]);
+        CHECK(r.assignment[1] == r.assignment[2]);
+        CHECK(r.assignment[0] != r.assignment[3]);
+        CHECK_NEAR(r.sse, 0.0, kEps);
+    }
+}
+
+void testKMeansPlusPlusAllIdentical() {
+    // 4 points identiques, k = 2 : après le 1er centre, la somme des D^2 vaut 0.
+    // Le tirage proportionnel est impossible -> tirage uniforme parmi les non choisis.
+    const rf::Dataset data = makeDataset({{3, 3}, {3, 3}, {3, 3}, {3, 3}});
+    for (unsigned seed = 0; seed < 10; ++seed) {
+        rf::KMeansResult r = rf::kmeans(data, 2, 100, seed, rf::KMeansInit::KMeansPlusPlus);
+        CHECK(r.centroids.size() == 2);
+        CHECK(r.assignment.size() == 4);
+        CHECK_NEAR(r.centroids[0][0], 3.0, kEps);
+        CHECK_NEAR(r.centroids[1][1], 3.0, kEps);
+        CHECK_NEAR(r.sse, 0.0, kEps);
+    }
+    // Cas partiel : 2 valeurs distinctes, k = 3 -> somme des D^2 nulle pour le 3e centre
+    const rf::Dataset twoValues = makeDataset({{1}, {1}, {1}, {7}, {7}});
+    rf::KMeansResult r = rf::kmeans(twoValues, 3, 100, 4, rf::KMeansInit::KMeansPlusPlus);
+    CHECK(r.centroids.size() == 3);
+    CHECK_NEAR(r.sse, 0.0, kEps);
+}
+
+void testKMeansPlusPlusTwoClouds() {
+    // Deux nuages 2D bien séparés : chaque nuage forme un cluster
+    const rf::Dataset data = makeDataset({{0, 0}, {1, 0}, {0, 1}, {1, 1},
+                                          {20, 20}, {21, 20}, {20, 21}, {21, 21}});
+    for (unsigned seed = 0; seed < 10; ++seed) {
+        rf::KMeansResult r = rf::kmeans(data, 2, 100, seed, rf::KMeansInit::KMeansPlusPlus);
+        for (int i = 1; i < 4; ++i) {
+            CHECK(r.assignment[i] == r.assignment[0]);
+            CHECK(r.assignment[i + 4] == r.assignment[4]);
+        }
+        CHECK(r.assignment[0] != r.assignment[4]);
+        CHECK_NEAR(r.sse, 4 * 0.5 + 4 * 0.5, kEps);  // chaque point à distance^2 0,5 de son centre
+    }
+}
+
+void testKMeansPlusPlusReproducible() {
+    const rf::Dataset data = makeDataset({{0, 0}, {1, 0}, {0, 1}, {5, 5}, {6, 5}, {5, 6}, {9, 0}, {9, 1}});
+    rf::KMeansResult a = rf::kmeans(data, 3, 100, 77, rf::KMeansInit::KMeansPlusPlus);
+    rf::KMeansResult b = rf::kmeans(data, 3, 100, 77, rf::KMeansInit::KMeansPlusPlus);
+    CHECK(a.assignment == b.assignment);
+    CHECK(a.centroids == b.centroids);
+}
+
 }  // namespace
 
 int main() {
@@ -118,5 +187,10 @@ int main() {
     testLabelsNotUsed();
     testLimitCases();
     testErrors();
+    testKMeansPlusPlus1D();
+    testKMeansPlusPlusNeverPicksZeroWeight();
+    testKMeansPlusPlusAllIdentical();
+    testKMeansPlusPlusTwoClouds();
+    testKMeansPlusPlusReproducible();
     return testResult();
 }
