@@ -1,0 +1,1 @@
+#include "vote/majority_vote.hpp"
