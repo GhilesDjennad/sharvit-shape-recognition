@@ -8,8 +8,9 @@
 // Pas de découpage apprentissage / test : le k-means n'utilise pas les labels pour apprendre.
 // Les labels ne servent qu'à l'évaluation (pureté, taux de reconnaissance).
 //
-// Sortie : results/kmeans_scores.csv
-//   method,init,normalized,nbClasses,sse,purity,accuracy
+// Sorties :
+//   results/kmeans_scores.csv : method,init,normalized,nbClasses,sse,purity,accuracy
+//   results/kmeans_confusion_<METHODE>_<raw|zscore>.csv : matrices de confusion (k-means++)
 #include <exception>
 #include <fstream>
 #include <iomanip>
@@ -43,25 +44,39 @@ struct Experiment {
     rf::KMeansResult result;
     double purity;
     double accuracy;
+    rf::ConfusionMatrix confusion;  // lignes = vraie classe, colonnes = classe du cluster
 };
 
 // Lance bestOfRuns et évalue a posteriori avec les labels
 Experiment runExperiment(const rf::Dataset& data, rf::Method method, rf::KMeansInit init,
                          bool normalized, int nbClasses) {
-    Experiment e{method, init, normalized, {}, 0.0, 0.0};
+    Experiment e{method, init, normalized, {}, 0.0, 0.0, rf::ConfusionMatrix(nbClasses)};
     // k = nbClasses : on cherche autant de groupes que de classes
     e.result = rf::bestOfRuns(data, nbClasses, kMaxIterations, kNbRuns, kSeed, init);
     e.purity = rf::purity(e.result, data, nbClasses);
 
     // Matrice de confusion : vraie classe -> classe majoritaire du cluster de la forme
     const std::vector<int> clusterClass = rf::clusterToClass(e.result, data, nbClasses);
-    rf::ConfusionMatrix confusion(nbClasses);
     for (std::size_t i = 0; i < data.size(); ++i) {
-        confusion.add(data[i].label, clusterClass[e.result.assignment[i]]);
+        e.confusion.add(data[i].label, clusterClass[e.result.assignment[i]]);
     }
     // Avec l'association majoritaire, ce taux est égal à la pureté (voir rapport)
-    e.accuracy = confusion.accuracy();
+    e.accuracy = e.confusion.accuracy();
     return e;
+}
+
+// Une matrice de confusion par méthode et par normalisation, en k-means++ :
+// results/kmeans_confusion_<METHODE>_<raw|zscore>.csv
+// (la normalisation change trop les résultats pour n'en garder qu'une)
+void writeConfusionFiles(const std::vector<Experiment>& experiments) {
+    for (const Experiment& e : experiments) {
+        if (e.init != rf::KMeansInit::KMeansPlusPlus) {
+            continue;
+        }
+        const std::string path = "results/kmeans_confusion_" + rf::methodName(e.method) +
+                                 (e.normalized ? "_zscore" : "_raw") + ".csv";
+        e.confusion.writeCsv(path);
+    }
 }
 
 void writeScoresCsv(const std::vector<Experiment>& experiments, int nbClasses,
@@ -137,6 +152,8 @@ int main(int argc, char* argv[]) {
         printTable(experiments);
         writeScoresCsv(experiments, nbClasses, kScoresPath);
         std::cout << "\nScores ecrits dans " << kScoresPath << '\n';
+        writeConfusionFiles(experiments);
+        std::cout << "Matrices de confusion (k-means++) : results/kmeans_confusion_<METHODE>_<raw|zscore>.csv\n";
     } catch (const std::exception& error) {
         std::cerr << "Erreur : " << error.what() << '\n';
         return 1;
