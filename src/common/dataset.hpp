@@ -24,7 +24,8 @@ struct Sample {
 
 using Dataset = std::vector<Sample>;
 
-// Construit le nom de fichier : (classe 1, échantillon 3, ART) -> "S01N003.ART"
+// Construit le nom de fichier : (classe 1, échantillon 3, ART) -> "s01n003.art"
+std::string sampleFilePath(int classNumber, int sampleNumber, Method method);
 std::string sampleFileName(int classNumber, int sampleNumber, Method method);
 
 // Lit toutes les valeurs numériques d'un fichier .MET
