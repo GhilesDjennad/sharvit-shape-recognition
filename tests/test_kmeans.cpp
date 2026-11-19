@@ -41,6 +41,19 @@ double recomputeSse(const rf::Dataset& data, const rf::KMeansResult& r) {
     return sse;
 }
 
+// true si chacun des k clusters contient au moins une forme
+bool noEmptyCluster(const rf::KMeansResult& r, int k) {
+    std::vector<int> sizes(k, 0);
+    for (int c : r.assignment) {
+        if (c < 0 || c >= k) return false;
+        ++sizes[c];
+    }
+    for (int s : sizes) {
+        if (s == 0) return false;
+    }
+    return true;
+}
+
 void testExample1D() {
     const rf::Dataset data = example1D();
     // Quelle que soit l'initialisation, on doit trouver {1,2,3} / {10,11,12}, J_e = 4
@@ -179,6 +192,44 @@ void testKMeansPlusPlusReproducible() {
     CHECK(a.centroids == b.centroids);
 }
 
+void testEmptyClusterRandomInit() {
+    // {0, 0, 0, 10}, k = 2, init aléatoire : environ une graine sur deux tire deux 0
+    // comme centres. Tout va alors dans le cluster 0 et le cluster 1 est vide :
+    // son centre est replacé sur la forme la plus éloignée (10).
+    // Résultat attendu pour TOUTES les graines : {0,0,0} / {10}, J_e = 0.
+    const rf::Dataset data = makeDataset({{0}, {0}, {0}, {10}});
+    for (unsigned seed = 0; seed < 20; ++seed) {
+        rf::KMeansResult r = rf::kmeans(data, 2, 100, seed);
+        CHECK(noEmptyCluster(r, 2));
+        CHECK(r.assignment[0] == r.assignment[1]);
+        CHECK(r.assignment[1] == r.assignment[2]);
+        CHECK(r.assignment[0] != r.assignment[3]);
+        CHECK_NEAR(r.sse, 0.0, kEps);
+    }
+}
+
+void testEmptyClusterIdenticalPoints() {
+    // 4 points identiques, k = 2 : sans réparation, tout irait dans le cluster 0.
+    // Avec réparation + "on reste dans son cluster en cas d'égalité", l'algorithme
+    // se stabilise vite (pas d'oscillation jusqu'à maxIterations).
+    const rf::Dataset data = makeDataset({{3, 3}, {3, 3}, {3, 3}, {3, 3}});
+    for (unsigned seed = 0; seed < 10; ++seed) {
+        for (rf::KMeansInit init : {rf::KMeansInit::RandomSamples, rf::KMeansInit::KMeansPlusPlus}) {
+            rf::KMeansResult r = rf::kmeans(data, 2, 100, seed, init);
+            CHECK(noEmptyCluster(r, 2));
+            CHECK(r.iterations < 100);
+            CHECK_NEAR(r.sse, 0.0, kEps);
+        }
+    }
+    // k = n avec des doublons : chaque cluster reçoit exactement une forme
+    const rf::Dataset pairs = makeDataset({{1}, {1}, {2}, {2}});
+    for (unsigned seed = 0; seed < 10; ++seed) {
+        rf::KMeansResult r = rf::kmeans(pairs, 4, 100, seed);
+        CHECK(noEmptyCluster(r, 4));
+        CHECK_NEAR(r.sse, 0.0, kEps);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -192,5 +243,7 @@ int main() {
     testKMeansPlusPlusAllIdentical();
     testKMeansPlusPlusTwoClouds();
     testKMeansPlusPlusReproducible();
+    testEmptyClusterRandomInit();
+    testEmptyClusterIdenticalPoints();
     return testResult();
 }

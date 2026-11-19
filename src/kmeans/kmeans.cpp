@@ -135,12 +135,15 @@ std::vector<Features> initKMeansPlusPlus(const Dataset& data, int k, std::mt1993
     return centroids;
 }
 
-// Numéro du centre le plus proche de x.
-// En cas d'égalité, on garde le plus petit numéro (inégalité stricte) : règle déterministe.
-int nearestCentroid(const Features& x, const std::vector<Features>& centroids) {
-    int best = 0;
-    double bestDistance = squaredDistance(x, centroids[0]);
-    for (int c = 1; c < static_cast<int>(centroids.size()); ++c) {
+// Numéro du centre le plus proche de x ; current = cluster actuel de x (-1 si aucun).
+// Règle d'égalité déterministe : on reste dans le cluster actuel s'il fait partie des
+// plus proches, sinon on prend le plus petit numéro (inégalité stricte).
+// Rester sur place évite qu'une forme oscille entre deux centres confondus
+// (formes identiques), ce qui empêcherait l'algorithme de se stabiliser.
+int nearestCentroid(const Features& x, const std::vector<Features>& centroids, int current) {
+    int best = (current >= 0) ? current : 0;
+    double bestDistance = squaredDistance(x, centroids[best]);
+    for (int c = 0; c < static_cast<int>(centroids.size()); ++c) {
         const double d = squaredDistance(x, centroids[c]);
         if (d < bestDistance) {
             bestDistance = d;
@@ -156,7 +159,7 @@ bool assignToNearest(const Dataset& data, const std::vector<Features>& centroids
                      std::vector<int>& assignment) {
     bool changed = false;
     for (std::size_t i = 0; i < data.size(); ++i) {
-        const int c = nearestCentroid(data[i].features, centroids);
+        const int c = nearestCentroid(data[i].features, centroids, assignment[i]);
         if (c != assignment[i]) {
             assignment[i] = c;
             changed = true;
@@ -165,8 +168,52 @@ bool assignToNearest(const Dataset& data, const std::vector<Features>& centroids
     return changed;
 }
 
+// Cluster vide (aucune forme affectée, par ex. deux centres confondus) :
+// on replace son centre sur la forme la plus éloignée de son propre centre,
+// choisie dans un cluster d'au moins 2 formes (pour ne pas en vider un autre),
+// et on affecte cette forme au cluster vide.
+// k <= n garantit qu'un tel cluster existe tant qu'un cluster est vide (principe des tiroirs).
+// Renvoie true si au moins un cluster a été réparé.
+bool fixEmptyClusters(const Dataset& data, std::vector<Features>& centroids,
+                      std::vector<int>& assignment) {
+    const int k = static_cast<int>(centroids.size());
+    std::vector<int> sizes(k, 0);
+    for (int c : assignment) {
+        ++sizes[c];
+    }
+
+    bool fixed = false;
+    for (int empty = 0; empty < k; ++empty) {
+        if (sizes[empty] > 0) {
+            continue;
+        }
+        // Forme la plus éloignée de son centre (égalité : plus petit indice)
+        int farthest = -1;
+        double farthestDistance = -1.0;
+        for (std::size_t i = 0; i < data.size(); ++i) {
+            const int c = assignment[i];
+            if (sizes[c] < 2) {
+                continue;  // la retirer viderait son cluster
+            }
+            const double d = squaredDistance(data[i].features, centroids[c]);
+            if (d > farthestDistance) {
+                farthestDistance = d;
+                farthest = static_cast<int>(i);
+            }
+        }
+        // La forme change de cluster et devient le centre du cluster vide
+        --sizes[assignment[farthest]];
+        assignment[farthest] = empty;
+        sizes[empty] = 1;
+        centroids[empty] = data[farthest].features;
+        fixed = true;
+    }
+    return fixed;
+}
+
 // Étape 3 : m_i = moyenne des formes du cluster D_i ("meilleur représentant" de D_i).
-// Un cluster vide garde provisoirement son ancien centre.
+// Appelée après fixEmptyClusters : aucun cluster n'est vide ici
+// (le "continue" n'est qu'une sécurité contre la division par zéro).
 void updateCentroids(const Dataset& data, const std::vector<int>& assignment,
                      std::vector<Features>& centroids) {
     const int k = static_cast<int>(centroids.size());
@@ -183,7 +230,7 @@ void updateCentroids(const Dataset& data, const std::vector<int>& assignment,
     }
     for (int c = 0; c < k; ++c) {
         if (sizes[c] == 0) {
-            continue;  // cluster vide : ancien centre conservé
+            continue;
         }
         for (std::size_t j = 0; j < dim; ++j) {
             centroids[c][j] = sums[c][j] / sizes[c];
@@ -224,8 +271,10 @@ KMeansResult kmeans(const Dataset& data, int k, int maxIterations, unsigned seed
     // Étape 4 : répéter 2 et 3 jusqu'à stabilité ou maxIterations
     for (int iteration = 1; iteration <= maxIterations; ++iteration) {
         const bool changed = assignToNearest(data, result.centroids, result.assignment);
+        // Réparer les clusters vides AVANT de recalculer les centres
+        const bool fixed = fixEmptyClusters(data, result.centroids, result.assignment);
         result.iterations = iteration;
-        if (!changed) {
+        if (!changed && !fixed) {
             // Stabilité : les centres sont déjà les moyennes de cette partition
             break;
         }
