@@ -238,6 +238,48 @@ void updateCentroids(const Dataset& data, const std::vector<int>& assignment,
     }
 }
 
+// Table de contingence cluster x classe : counts[c][j] = |cluster c ∩ classe j|.
+// C'est ici, et seulement pour l'évaluation, que les labels sont lus.
+std::vector<std::vector<int>> clusterClassCounts(const KMeansResult& result,
+                                                 const Dataset& data, int nbClasses) {
+    if (nbClasses <= 0) {
+        throw std::invalid_argument("clusterToClass / purity : nbClasses doit être > 0");
+    }
+    if (result.assignment.size() != data.size()) {
+        throw std::invalid_argument(
+            "clusterToClass / purity : l'affectation ne correspond pas au dataset");
+    }
+    const int k = static_cast<int>(result.centroids.size());
+    std::vector<std::vector<int>> counts(k, std::vector<int>(nbClasses, 0));
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        const int c = result.assignment[i];
+        const int label = data[i].label;
+        if (c < 0 || c >= k) {
+            throw std::out_of_range("clusterToClass / purity : cluster " +
+                                    std::to_string(c) + " hors de [0, k[");
+        }
+        if (label < 0 || label >= nbClasses) {
+            throw std::out_of_range("clusterToClass / purity : label " +
+                                    std::to_string(label) + " hors de [0, nbClasses[");
+        }
+        ++counts[c][label];
+    }
+    return counts;
+}
+
+// Classe majoritaire d'une ligne de la table (égalité : plus petite classe ; ligne vide : -1)
+int majorityClass(const std::vector<int>& row) {
+    int best = -1;
+    int bestCount = 0;
+    for (int j = 0; j < static_cast<int>(row.size()); ++j) {
+        if (row[j] > bestCount) {  // stricte : la plus petite classe gagne les égalités
+            bestCount = row[j];
+            best = j;
+        }
+    }
+    return best;
+}
+
 // J_e = somme des distances au carré de chaque forme au centre de son cluster
 double computeSse(const Dataset& data, const std::vector<int>& assignment,
                   const std::vector<Features>& centroids) {
@@ -304,6 +346,37 @@ KMeansResult bestOfRuns(const Dataset& data, int k, int maxIterations, int nbRun
         }
     }
     return best;
+}
+
+std::vector<int> clusterToClass(const KMeansResult& result, const Dataset& data,
+                                int nbClasses) {
+    // Évaluation a posteriori : chaque cluster reçoit la classe majoritaire de ses membres.
+    // Deux clusters peuvent recevoir la même classe (une classe peut alors n'être
+    // jamais prédite). Un cluster vide reçoit -1 (n'arrive pas avec kmeans()).
+    const std::vector<std::vector<int>> counts = clusterClassCounts(result, data, nbClasses);
+    std::vector<int> clusterClass;
+    for (const std::vector<int>& row : counts) {
+        clusterClass.push_back(majorityClass(row));
+    }
+    return clusterClass;
+}
+
+double purity(const KMeansResult& result, const Dataset& data, int nbClasses) {
+    // Pureté = (1/N) somme sur les clusters de max_j |c ∩ classe_j|
+    // = proportion de formes appartenant à la classe majoritaire de leur cluster.
+    // Avec l'association majoritaire, c'est aussi le taux de reconnaissance.
+    const std::vector<std::vector<int>> counts = clusterClassCounts(result, data, nbClasses);
+    if (data.empty()) {
+        return 0.0;
+    }
+    int majoritySum = 0;
+    for (const std::vector<int>& row : counts) {
+        const int j = majorityClass(row);
+        if (j >= 0) {
+            majoritySum += row[j];
+        }
+    }
+    return static_cast<double>(majoritySum) / data.size();
 }
 
 }  // namespace rf

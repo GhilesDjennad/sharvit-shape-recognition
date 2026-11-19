@@ -2,6 +2,7 @@
 // Tests du k-means sur de petites données inventées dont on connaît la réponse.
 #include "test_framework.hpp"
 #include "kmeans/kmeans.hpp"
+#include "evaluation/metrics.hpp"
 
 #include <vector>
 
@@ -288,6 +289,102 @@ void testBestOfRunsSingleRunAndErrors() {
     CHECK_THROWS(rf::bestOfRuns(data, 11, 100, 3, 0));  // k > n : erreur de kmeans
 }
 
+// Construit un résultat "à la main" : clusters donnés, centres factices (seul leur nombre compte)
+// members[c] = liste des labels des formes du cluster c. Remplit aussi data.
+rf::KMeansResult makeResult(const std::vector<std::vector<int>>& members, rf::Dataset& data) {
+    rf::KMeansResult r;
+    r.centroids.assign(members.size(), rf::Features{0.0});
+    data.clear();
+    for (std::size_t c = 0; c < members.size(); ++c) {
+        for (int label : members[c]) {
+            rf::Sample s;
+            s.label = label;
+            s.index = static_cast<int>(data.size()) + 1;
+            s.features = {0.0};
+            data.push_back(s);
+            r.assignment.push_back(static_cast<int>(c));
+        }
+    }
+    return r;
+}
+
+// n copies du label
+std::vector<int> repeat(int label, int n) {
+    return std::vector<int>(n, label);
+}
+
+std::vector<int> concat(std::vector<int> a, const std::vector<int>& b) {
+    a.insert(a.end(), b.begin(), b.end());
+    return a;
+}
+
+void testPurityExampleSection7() {
+    // Oiseau = 0, Clé = 1, Tortue = 2 ; N = 36
+    //   A : 10 O, 2 C     B : 9 C, 3 T     C : 2 O, 1 C, 9 T
+    rf::Dataset data;
+    rf::KMeansResult r = makeResult({concat(repeat(0, 10), repeat(1, 2)),
+                                     concat(repeat(1, 9), repeat(2, 3)),
+                                     concat(concat(repeat(0, 2), repeat(1, 1)), repeat(2, 9))},
+                                    data);
+    CHECK((rf::clusterToClass(r, data, 3) == std::vector<int>{0, 1, 2}));
+    // (10 + 9 + 9) / 36 = 0,778
+    CHECK_NEAR(rf::purity(r, data, 3), 28.0 / 36.0, kEps);
+}
+
+void testSameMajorityClassAndAccuracyEqualsPurity() {
+    // Piège : deux clusters ont la même classe majoritaire (0) ; la classe 1 n'est jamais prédite
+    //   cluster 0 : 3 x classe 0, 1 x classe 1     cluster 1 : 2 x classe 0, 1 x classe 2
+    rf::Dataset data;
+    rf::KMeansResult r = makeResult({{0, 0, 0, 1}, {0, 0, 2}}, data);
+    const std::vector<int> clusterClass = rf::clusterToClass(r, data, 3);
+    CHECK((clusterClass == std::vector<int>{0, 0}));
+    const double p = rf::purity(r, data, 3);
+    CHECK_NEAR(p, 5.0 / 7.0, kEps);
+
+    // Matrice de confusion tirée du k-means : taux de reconnaissance = pureté
+    rf::ConfusionMatrix m(3);
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        m.add(data[i].label, clusterClass[r.assignment[i]]);
+    }
+    CHECK_NEAR(m.accuracy(), p, kEps);
+    CHECK_NEAR(m.precision(1), 0.0, kEps);  // classe 1 jamais prédite
+    CHECK_NEAR(m.precision(2), 0.0, kEps);  // classe 2 non plus
+}
+
+void testMajorityTieAndEmptyCluster() {
+    // Cluster 0 : 2 x classe 1, 2 x classe 0 -> égalité -> plus petite classe (0)
+    // Cluster 1 : vide -> -1 ; ne compte pas dans la pureté
+    rf::Dataset data;
+    rf::KMeansResult r = makeResult({{1, 1, 0, 0}, {}, {2}}, data);
+    CHECK((rf::clusterToClass(r, data, 3) == std::vector<int>{0, -1, 2}));
+    CHECK_NEAR(rf::purity(r, data, 3), 3.0 / 5.0, kEps);  // (2 + 0 + 1) / 5
+}
+
+void testPurityEndToEnd() {
+    // Deux nuages 2D bien séparés, labels 0 et 1 : k-means retrouve les classes, pureté = 1
+    const rf::Dataset data = makeDataset({{0, 0}, {1, 0}, {0, 1}, {1, 1},
+                                          {20, 20}, {21, 20}, {20, 21}, {21, 21}},
+                                         {0, 0, 0, 0, 1, 1, 1, 1});
+    rf::KMeansResult r = rf::bestOfRuns(data, 2, 100, 5, 0, rf::KMeansInit::KMeansPlusPlus);
+    CHECK_NEAR(rf::purity(r, data, 2), 1.0, kEps);
+    const std::vector<int> clusterClass = rf::clusterToClass(r, data, 2);
+    CHECK(clusterClass[r.assignment[0]] == 0);
+    CHECK(clusterClass[r.assignment[4]] == 1);
+}
+
+void testPurityErrors() {
+    rf::Dataset data;
+    rf::KMeansResult r = makeResult({{0, 1}, {1}}, data);
+    CHECK_THROWS(rf::purity(r, data, 0));          // nbClasses <= 0
+    CHECK_THROWS(rf::clusterToClass(r, data, 1));  // label 1 hors de [0, 1[
+    rf::KMeansResult wrongSize = r;
+    wrongSize.assignment.pop_back();               // affectation plus courte que le dataset
+    CHECK_THROWS(rf::purity(wrongSize, data, 2));
+    rf::KMeansResult badCluster = r;
+    badCluster.assignment[0] = 5;                  // cluster inexistant
+    CHECK_THROWS(rf::clusterToClass(badCluster, data, 2));
+}
+
 }  // namespace
 
 int main() {
@@ -306,5 +403,10 @@ int main() {
     testBestOfRunsKeepsSmallestSse();
     testBestOfRunsFindsGlobalMinimum();
     testBestOfRunsSingleRunAndErrors();
+    testPurityExampleSection7();
+    testSameMajorityClassAndAccuracyEqualsPurity();
+    testMajorityTieAndEmptyCluster();
+    testPurityEndToEnd();
+    testPurityErrors();
     return testResult();
 }
