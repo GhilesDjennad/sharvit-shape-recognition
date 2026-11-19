@@ -230,6 +230,64 @@ void testEmptyClusterIdenticalPoints() {
     }
 }
 
+// 1D, k = 3 : jeu de données avec un minimum local.
+//   minimum local  : {0,1,2} / {10,11,12} / {20,21,22,40}, J_e = 276,75
+//   meilleur       : {0,1,2} / {10,11,12,20,21,22} / {40}, J_e = 2 + 154 + 0 = 156
+//                ou  {0,1,2,10,11,12} / {20,21,22} / {40}, J_e = 154 + 2 + 0 = 156 (symétrique)
+rf::Dataset localMinimumDataset() {
+    return makeDataset({{0}, {1}, {2}, {10}, {11}, {12}, {20}, {21}, {22}, {40}});
+}
+
+void testBestOfRunsKeepsSmallestSse() {
+    const rf::Dataset data = localMinimumDataset();
+    const unsigned seed = 0;
+    const int nbRuns = 10;
+    rf::KMeansResult best = rf::bestOfRuns(data, 3, 100, nbRuns, seed);
+
+    // Relancer à la main avec les graines seed, seed + 1, ..., seed + nbRuns - 1
+    double minSse = -1.0;
+    rf::KMeansResult firstBest;
+    for (int r = 0; r < nbRuns; ++r) {
+        rf::KMeansResult run = rf::kmeans(data, 3, 100, seed + r);
+        CHECK(best.sse <= run.sse + kEps);  // jamais pire qu'un lancement
+        if (minSse < 0.0 || run.sse < minSse) {
+            minSse = run.sse;
+            firstBest = run;
+        }
+    }
+    CHECK_NEAR(best.sse, minSse, kEps);                // c'est bien le minimum
+    CHECK(best.assignment == firstBest.assignment);    // et le PREMIER lancement qui l'atteint
+}
+
+void testBestOfRunsFindsGlobalMinimum() {
+    // Avec assez de lancements, on sort du minimum local (276,75) : J_e = 156
+    const rf::Dataset data = localMinimumDataset();
+    for (rf::KMeansInit init : {rf::KMeansInit::RandomSamples, rf::KMeansInit::KMeansPlusPlus}) {
+        rf::KMeansResult best = rf::bestOfRuns(data, 3, 100, 50, 0, init);
+        CHECK_NEAR(best.sse, 156.0, kEps);
+        CHECK(noEmptyCluster(best, 3));
+        // Deux partitions optimales (voir plus haut) : dans les deux, 40 est seul
+        for (int i = 0; i < 9; ++i) {
+            CHECK(best.assignment[i] != best.assignment[9]);
+        }
+    }
+}
+
+void testBestOfRunsSingleRunAndErrors() {
+    const rf::Dataset data = localMinimumDataset();
+    // nbRuns = 1 : identique à un seul appel de kmeans avec la même graine
+    rf::KMeansResult one = rf::bestOfRuns(data, 3, 100, 1, 42);
+    rf::KMeansResult direct = rf::kmeans(data, 3, 100, 42);
+    CHECK(one.assignment == direct.assignment);
+    CHECK_NEAR(one.sse, direct.sse, kEps);
+    // Reproductible
+    CHECK(rf::bestOfRuns(data, 3, 100, 5, 9).assignment ==
+          rf::bestOfRuns(data, 3, 100, 5, 9).assignment);
+    CHECK_THROWS(rf::bestOfRuns(data, 3, 100, 0, 0));   // nbRuns <= 0
+    CHECK_THROWS(rf::bestOfRuns(data, 3, 100, -1, 0));
+    CHECK_THROWS(rf::bestOfRuns(data, 11, 100, 3, 0));  // k > n : erreur de kmeans
+}
+
 }  // namespace
 
 int main() {
@@ -245,5 +303,8 @@ int main() {
     testKMeansPlusPlusReproducible();
     testEmptyClusterRandomInit();
     testEmptyClusterIdenticalPoints();
+    testBestOfRunsKeepsSmallestSse();
+    testBestOfRunsFindsGlobalMinimum();
+    testBestOfRunsSingleRunAndErrors();
     return testResult();
 }

@@ -286,4 +286,24 @@ KMeansResult kmeans(const Dataset& data, int k, int maxIterations, unsigned seed
     return result;
 }
 
+KMeansResult bestOfRuns(const Dataset& data, int k, int maxIterations, int nbRuns,
+                        unsigned seed, KMeansInit init) {
+    if (nbRuns <= 0) {
+        throw std::invalid_argument("bestOfRuns : nbRuns doit être > 0");
+    }
+    // Le k-means converge vers un minimum LOCAL de J_e, qui dépend des centres de départ.
+    // On relance avec les graines seed, seed + 1, ..., seed + nbRuns - 1 et on garde
+    // le plus petit J_e. Ce n'est pas tricher : J_e n'utilise pas les labels.
+    KMeansResult best = kmeans(data, k, maxIterations, seed, init);
+    for (int run = 1; run < nbRuns; ++run) {
+        KMeansResult current = kmeans(data, k, maxIterations,
+                                      seed + static_cast<unsigned>(run), init);
+        // Inégalité stricte : en cas d'égalité, on garde le premier lancement
+        if (current.sse < best.sse) {
+            best = current;
+        }
+    }
+    return best;
+}
+
 }  // namespace rf
