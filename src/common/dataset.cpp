@@ -1,3 +1,12 @@
+// src/common/dataset.cpp
+// Lecture des fichiers de descripteurs et construction des bases (sujet, étape 1).
+// Les noms réels diffèrent de l'énoncé : fichiers en minuscules sCCnNNN.<ext>,
+// rangés dans un dossier par méthode (et non des fichiers SxxNyyy.MET à plat).
+// Le fichier ZRK s05n011, nommé "s05n011.zrkt.txt" dans l'archive du prof,
+// a été renommé en "s05n011.zrk.txt" dans data/ : aucun cas particulier ici.
+// Dépendances : common/dataset.hpp.
+// Auteur : Ghiles Djennad.
+
 #include "common/dataset.hpp"
 
 #include <fstream>
@@ -32,6 +41,8 @@ std::string methodName(Method method) {
 }
 
 std::string sampleFilePath(int classNumber, int sampleNumber, Method method) {
+    // setw + setfill('0') : zéros en tête, comme dans les vrais noms (s01n003).
+    // Sous Linux et macOS la casse compte : les noms doivent rester en minuscules.
     std::ostringstream path;
     path << methodName(method) << '/'
          << 's' << std::setw(2) << std::setfill('0') << classNumber
