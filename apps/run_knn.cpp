@@ -18,6 +18,7 @@
 // = 60 lignes par méthode, 300 lignes au total.
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -136,6 +137,7 @@ int main(int argc, char* argv[]) {
     const std::string suffix = "_" + std::to_string(nbClasses) + "c.csv";
 
     try {
+        std::filesystem::create_directories(outDir);  // crée le dossier de sortie s'il manque
         std::ofstream scores(outDir + "/knn_scores" + suffix);
         if (!scores) {
             throw std::runtime_error("impossible d'écrire dans " + outDir);
