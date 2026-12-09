@@ -1,5 +1,12 @@
 // src/evaluation/pr_curve.cpp
-// Courbe précision / rappel aux rangs 1..K et aire sous la courbe (cours 2, section 2.5).
+// Courbe précision / rappel aux rangs 1..K et aire sous la courbe (sujet 3.c,
+// cours 2, section 2.5). Le cours présente l'AUC avec la courbe ROC ; on l'applique
+// ici à la courbe P/R, comme le demande le sujet, de façon identique pour toutes
+// les méthodes. Les courbes du rapport sont faites en leave-one-out : N_u dépend
+// du protocole (11, 9 ou 6), ce qui rendrait les courbes incomparables entre protocoles.
+// Dépendances : evaluation/pr_curve.hpp.
+// Auteur : Ales Ferhani.
+
 #include "evaluation/pr_curve.hpp"
 
 #include <fstream>

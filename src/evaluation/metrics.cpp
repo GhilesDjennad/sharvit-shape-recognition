@@ -1,5 +1,10 @@
 // src/evaluation/metrics.cpp
-// Matrice de confusion et critères d'évaluation (cours 2, sections 2.2 et 2.4).
+// Matrice de confusion et critères d'évaluation (sujet 3.b, cours 2, sections 2.2 et 2.4).
+// Utilisée par les trois apps : une matrice par configuration et par protocole,
+// cumulée sur tous les découpages (toutes les formes de test d'un protocole).
+// Dépendances : evaluation/metrics.hpp.
+// Auteur : Ales Ferhani.
+
 #include "evaluation/metrics.hpp"
 
 #include <fstream>

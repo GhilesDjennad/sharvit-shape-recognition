@@ -1,6 +1,13 @@
 // src/evaluation/split.cpp
-// Découpages apprentissage / test (cours 2, section 2.3).
+// Découpages apprentissage / test (sujet 3.a, cours 2, section 2.3).
 // On ne renvoie que des INDICES : le même découpage s'applique aux 5 méthodes.
+// Hasard : std::mt19937 initialisé avec la graine reçue, puis std::shuffle.
+// mt19937 est fixé par la norme C++, mais pas l'algorithme de std::shuffle :
+// même graine -> même découpage avec le même compilateur (g++ / libstdc++ ici),
+// découpages différents mais équivalents possibles avec un autre (MSVC, clang).
+// Dépendances : evaluation/split.hpp (common/dataset).
+// Auteur : Ales Ferhani.
+
 #include "evaluation/split.hpp"
 
 #include <algorithm>
@@ -102,6 +109,8 @@ std::vector<Split> stratifiedKFold(const std::vector<int>& labels, int nbFolds,
             ++next;
         }
     }
+    // Exemple du projet : 12 formes par classe et p = 4 -> exactement 3 formes de
+    // chaque classe par paquet, donc 9 par classe en apprentissage (N_u = 9).
 
     // Le paquet f sert de test, les p - 1 autres d'apprentissage
     std::vector<Split> splits(nbFolds);
@@ -141,6 +150,8 @@ Split stratifiedHoldout(const std::vector<int>& labels, double trainRatio,
             throw std::invalid_argument("stratifiedHoldout : la classe " + std::to_string(c) +
                                         " a moins de 2 éléments");
         }
+        // Arrondi au plus proche (0,5 x 12 = 6 -> 6 / 6 par classe), puis borné à
+        // [1, size - 1] pour garder au moins 1 forme de chaque côté.
         int nbTrain = static_cast<int>(std::lround(trainRatio * size));
         nbTrain = std::max(1, std::min(nbTrain, size - 1));
 
