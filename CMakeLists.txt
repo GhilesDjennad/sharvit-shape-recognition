@@ -1,4 +1,14 @@
 # CMakeLists.txt
+# Construction du projet SharvitB2 (C++17) : une bibliothèque "rf" qui contient
+# tout le code de src/ (lecture -> normalisation -> découpage -> classifieurs ->
+# métriques), un exécutable par app (run_knn, run_vote, run_kmeans) qui produit
+# les CSV de results/, et un exécutable par test, lancé par CTest.
+# Les fichiers sont trouvés par file(GLOB ...) : ajouter un .cpp dans src/, apps/
+# ou tests/ suffit, il n'y a jamais besoin de modifier ce fichier.
+# Usage : cmake -S . -B build -G "MinGW Makefiles" ; cmake --build build ;
+#         ctest --test-dir build --output-on-failure
+# Auteur : Ghiles Djennad.
+
 cmake_minimum_required(VERSION 3.16)
 project(ProjetRF LANGUAGES CXX)
 
@@ -35,5 +45,6 @@ foreach(test_source ${TEST_SOURCES})
     get_filename_component(test_name ${test_source} NAME_WE)
     add_executable(${test_name} ${test_source})
     target_link_libraries(${test_name} PRIVATE rf)
+    # Les tests sont lancés depuis la racine du dépôt : test_dataset y trouve data/
     add_test(NAME ${test_name} COMMAND ${test_name} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 endforeach()

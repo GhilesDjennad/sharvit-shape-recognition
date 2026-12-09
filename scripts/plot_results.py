@@ -1,5 +1,13 @@
 """Figures du rapport, tracées à partir des CSV de results/.
 
+Dernier maillon de la chaîne : lecture -> normalisation -> découpage -> classifieur
+-> métriques -> CSV de results/ (écrits par run_knn, run_vote et run_kmeans) -> figures.
+Questions du sujet illustrées : 2.a (choix de k, distance, normalisation), 2.b (pureté
+du k-means), 3.b (matrices de confusion), 3.c (courbes P/R et AUC, K = 12),
+4.a (protocoles), 4.b (6 / 12 / 18 classes) et 4.c (jurys du vote).
+Dépendances : pandas, matplotlib, numpy ; aucune dépendance au code C++.
+Auteur : Ghiles Djennad.
+
 Usage (depuis la racine du dépôt) :
     python scripts/plot_results.py
     python scripts/plot_results.py --results results --out figures
@@ -154,6 +162,8 @@ def fig_knn_distance_normalisation(knn, dossier, c=18):
 def fig_courbes_pr(dossier_res, dossier, c):
     """3.c – courbes précision/rappel (K = 12) : meilleure config de chaque méthode + vote."""
     fig, ax = plt.subplots(figsize=(LARGEUR_PAGE * 0.62, 3.2))
+    # Les CSV *_pr_* viennent du leave-one-out (N_u = 11) : le rappel avance par pas
+    # de 1/11 et la précision au rang 12 vaut au mieux 11/12.
     courbes = [(m, dossier_res / f"knn_pr_{m}_{c}c.csv") for m in METHODES]
     courbes.append(("Vote", dossier_res / f"vote_pr_{c}c.csv"))
     for nom, chemin in courbes:
