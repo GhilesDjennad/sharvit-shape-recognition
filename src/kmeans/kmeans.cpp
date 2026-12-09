@@ -1,6 +1,12 @@
 // src/kmeans/kmeans.cpp
 // k-means / nuées dynamiques ("Squared-error partitioning", annexe de l'énoncé).
 // Critère minimisé : J_e = somme sur les clusters D_i de somme_{x dans D_i} ||x - m_i||^2
+// Sujet 2.b. Chaque étape (affectation, recalcul des centres) ne peut que faire
+// baisser J_e et le nombre de partitions est fini : l'algorithme converge, mais
+// vers un minimum LOCAL, d'où bestOfRuns (plusieurs graines, plus petit J_e).
+// Dépendances : kmeans/kmeans.hpp (common/dataset).
+// Auteur : Ales Ferhani.
+
 #include "kmeans/kmeans.hpp"
 
 #include <algorithm>
@@ -16,6 +22,8 @@ namespace {
 // Distance euclidienne AU CARRÉ : c'est directement le terme ||x - m||^2 de J_e.
 // Pas de racine : le centre le plus proche est le même qu'avec la distance L2
 // (la racine est croissante), et le calcul est plus rapide.
+// Distance euclidienne car le centre est une moyenne : la moyenne minimise la somme
+// des distances euclidiennes au carré (avec L1, le meilleur centre serait la médiane).
 double squaredDistance(const Features& a, const Features& b) {
     double sum = 0.0;
     for (std::size_t j = 0; j < a.size(); ++j) {
