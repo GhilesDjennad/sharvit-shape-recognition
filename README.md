@@ -187,7 +187,7 @@ Les trois programmes prennent les mêmes deux premiers arguments :
 - `<nbClasses>` : le nombre de classes utilisées, **6, 12 ou 18** (les C premières classes de la base).
 
 Les fichiers produits portent le suffixe `_<C>c` (par exemple `_6c`), où C est le nombre de classes. Un lancement en 18 classes n'écrase donc pas les résultats en 6 classes.
-Le dossier `results/` doit exister. Il est fourni dans le dépôt.
+`run_knn` et `run_vote` créent leur dossier de sortie s'il n'existe pas. `run_kmeans` écrit toujours dans `results/`, qui est fourni dans le dépôt.
 
 Selon le système, on écrit le programme ainsi :
 
@@ -212,7 +212,7 @@ Pour chaque descripteur, le programme évalue toutes les configurations suivante
 - protocole leave-one-out, 4-fold stratifié ou holdout 50/50 répété 10 fois.
 
 La meilleure configuration est choisie sur le taux en leave-one-out.
-Le troisième argument, facultatif, change le dossier de sortie (`results` par défaut).
+Le troisième argument, facultatif, change le dossier de sortie (`results` par défaut). Le dossier est créé s'il n'existe pas.
 
 | Fichier produit | Contenu |
 |---|---|
@@ -492,10 +492,11 @@ La comparaison complète des protocoles se lit dans les colonnes `protocol` de `
 | `undefined reference to 'main'` ou `WinMain` à l'édition de liens | un fichier de `apps/` ou `tests/` ne contient pas de fonction `main` (fichier vide) | Chaque `.cpp` de `apps/` et chaque `tests/test_*.cpp` devient un exécutable : il doit avoir un `main`. Pour un fichier encore vide, écrire un `main` minimal. |
 | `undefined reference to 'rf::…'` | une fonction est déclarée dans un `.hpp` mais pas encore définie | Ne pas appeler une fonction qui n'est pas encore codée, ou la définir dans le `.cpp` correspondant. |
 | `Erreur : readFeatureFile : impossible d'ouvrir data/ART/s01n001.art` | programme lancé hors de la racine du dépôt, ou mauvais `<dossier_data>` | Se placer à la racine du dépôt et passer `data`. Sous Linux et macOS, les noms de fichiers sont en minuscules et la casse compte. |
-| `Erreur : impossible d'écrire dans results` ou `impossible d'ouvrir results/kmeans_scores_6c.csv` | le dossier `results/` n'existe pas dans le dossier courant | Lancer depuis la racine du dépôt (le dossier y est fourni), ou le créer : `mkdir results`. |
+| `impossible d'ouvrir results/kmeans_scores_6c.csv` (`run_kmeans`) | le dossier `results/` n'existe pas dans le dossier courant | Lancer depuis la racine du dépôt (le dossier y est fourni), ou le créer : `mkdir results`. `run_knn` et `run_vote` créent eux-mêmes leur dossier de sortie. |
 | `ModuleNotFoundError: No module named 'pandas'` (ou `'matplotlib'`) | dépendances Python absentes, ou environnement virtuel non activé | Activer `.venv`, puis `python -m pip install pandas matplotlib` (voir [Générer les figures](#générer-les-figures)). |
 | `python` introuvable sous macOS ou Linux | la commande s'appelle `python3` | Utiliser `python3` pour créer le venv ; une fois le venv activé, `python` fonctionne. |
 | `Activate.ps1 … l'exécution de scripts est désactivée` | politique d'exécution de PowerShell | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, puis relancer l'activation. |
+| Accents mal affichés dans PowerShell (`d'├®crire` au lieu de `d'écrire`) | la console n'est pas en UTF-8 | `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`, puis relancer le programme. Ce réglage ne vaut que pour la fenêtre en cours. |
 
 ## Auteurs
 
