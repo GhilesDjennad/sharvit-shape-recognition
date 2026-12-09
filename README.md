@@ -97,6 +97,28 @@ cd sharvit-shape-recognition
 
 **Toutes les commandes qui suivent se lancent depuis la racine du dépôt.** Les programmes cherchent `data/` et écrivent dans `results/` par rapport au dossier courant.
 
+## Structure du dépôt
+
+```text
+sharvit-shape-recognition/
+├── CMakeLists.txt            configuration : bibliothèque rf, un exécutable par app et par test
+├── data/                     descripteurs : ART/ ZRK/ GFD/ YNG/ SA/ (216 fichiers chacun)
+├── src/                      code des algorithmes (bibliothèque rf, namespace rf)
+│   ├── common/               lecture des données (dataset), distances L1/L2/Lp, normalisation z-score
+│   ├── knn/                  classifieur kNN et classement complet de la base
+│   ├── vote/                 vote majoritaire des 5 kNN, fusion de Borda
+│   ├── kmeans/               k-means, initialisation k-means++, pureté
+│   └── evaluation/           découpages (split), matrice de confusion et F-mesure (metrics),
+│                             courbe précision/rappel et AUC (pr_curve)
+├── apps/                     programmes d'expériences : run_knn, run_vote, run_kmeans
+├── tests/                    un test par module + test_framework.hpp (mini-framework maison)
+├── results/                  CSV produits par les apps (versionnés)
+├── scripts/plot_results.py   figures du rapport à partir de results/
+└── figures/                  figures PDF produites par le script
+```
+
+`CMakeLists.txt` repère automatiquement les fichiers. Tout `.cpp` ajouté dans `src/`, `apps/` ou `tests/` (sous le nom `test_*.cpp`) est compilé sans modifier ce fichier.
+
 ## Compiler
 
 Le projet se configure une seule fois, puis se compile autant de fois que nécessaire.
@@ -344,28 +366,6 @@ Chaque dossier contient 216 fichiers, un par forme. Les images des formes (`.pgm
   Ces différences d'échelle expliquent l'intérêt de tester la normalisation.
 
 Avec `<nbClasses>` = C, les programmes chargent les classes 1 à C, soit 12 × C formes.
-
-## Structure du dépôt
-
-```text
-sharvit-shape-recognition/
-├── CMakeLists.txt            configuration : bibliothèque rf, un exécutable par app et par test
-├── data/                     descripteurs : ART/ ZRK/ GFD/ YNG/ SA/ (216 fichiers chacun)
-├── src/                      code des algorithmes (bibliothèque rf, namespace rf)
-│   ├── common/               lecture des données (dataset), distances L1/L2/Lp, normalisation z-score
-│   ├── knn/                  classifieur kNN et classement complet de la base
-│   ├── vote/                 vote majoritaire des 5 kNN, fusion de Borda
-│   ├── kmeans/               k-means, initialisation k-means++, pureté
-│   └── evaluation/           découpages (split), matrice de confusion et F-mesure (metrics),
-│                             courbe précision/rappel et AUC (pr_curve)
-├── apps/                     programmes d'expériences : run_knn, run_vote, run_kmeans
-├── tests/                    un test par module + test_framework.hpp (mini-framework maison)
-├── results/                  CSV produits par les apps (versionnés)
-├── scripts/plot_results.py   figures du rapport à partir de results/
-└── figures/                  figures PDF produites par le script
-```
-
-`CMakeLists.txt` repère automatiquement les fichiers. Tout `.cpp` ajouté dans `src/`, `apps/` ou `tests/` (sous le nom `test_*.cpp`) est compilé sans modifier ce fichier.
 
 ## Méthodes en bref
 
