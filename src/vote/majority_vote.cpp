@@ -1,3 +1,10 @@
+// src/vote/majority_vote.cpp
+// Vote majoritaire (sujet 2.c) : chaque kNN du jury vote, la classe la plus votée
+// gagne, les égalités sont départagées par la fusion de Borda. Borda fournit aussi
+// le classement utilisé pour la courbe précision/rappel du vote (3.c).
+// Dépendances : vote/majority_vote.hpp, knn/knn.hpp.
+// Auteur : Ghiles Djennad.
+
 #include "vote/majority_vote.hpp"
 
 #include <algorithm>
@@ -22,6 +29,8 @@ void MajorityVoteClassifier::fit(const std::vector<Dataset>& trainByMethod) {
     }
     // Vérification de l'INVARIANT : les bases des différentes méthodes doivent
     // contenir les mêmes formes, dans le même ordre (même classe, même numéro).
+    // Sans cela, la forme i d'une méthode ne serait pas la même image que la
+    // forme i d'une autre, et le vote mélangerait des formes différentes.
     const Dataset& reference = trainByMethod.front();
     for (const Dataset& train : trainByMethod) {
         if (train.size() != reference.size()) {
@@ -37,6 +46,8 @@ void MajorityVoteClassifier::fit(const std::vector<Dataset>& trainByMethod) {
     for (std::size_t m = 0; m < classifiers_.size(); ++m) {
         classifiers_[m].fit(trainByMethod[m]);
     }
+    // Labels communs à toutes les méthodes (alignées) : servent à traduire
+    // le classement de Borda, qui travaille sur des indices, en labels.
     trainLabels_ = labelsOf(reference);
 }
 
@@ -58,7 +69,10 @@ std::vector<int> MajorityVoteClassifier::votes(const std::vector<Features>& xByM
 
 // Fusion de Borda : chaque méthode classe toute la base ; une forme reçoit
 // (n - rang) points de chaque méthode (n points si elle est 1re, 1 si dernière).
-// On trie ensuite par total décroissant.
+// Avec un rang r compté à partir de 1, c'est le score de Borda N - r + 1
+// (ici rank part de 0, d'où n - rank). On trie ensuite par total décroissant.
+// Toutes les méthodes pèsent autant, y compris les plus faibles (SA, YNG).
+// stable_sort : à total égal, l'ordre de la base est conservé (déterministe).
 static std::vector<int> bordaRanking(const std::vector<KnnClassifier>& classifiers,
                                      const std::vector<Features>& xByMethod,
                                      std::size_t n) {
@@ -108,6 +122,8 @@ int MajorityVoteClassifier::predict(const std::vector<Features>& xByMethod) cons
 
     // 3) Égalité (ex. 2-2-1) : on départage avec le classement fusionné de Borda.
     //    La première forme du classement dont la classe fait partie des ex aequo gagne.
+    //    Choix : pas de rejet d'ambiguïté (cours 1) ; on utilise l'avis combiné
+    //    de toutes les méthodes plutôt qu'une règle arbitraire (plus petit label).
     for (int label : rankLabels(xByMethod)) {
         if (tied.count(label) > 0) {
             return label;
