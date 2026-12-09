@@ -1,5 +1,10 @@
 // apps/run_kmeans.cpp
 // Expériences k-means (approche 2.b, non supervisée) sur les 5 méthodes.
+// Chaîne : lecture -> z-score éventuel (sur toutes les formes) -> k-means
+// (meilleur J_e sur 10 lancements) -> évaluation a posteriori par classe
+// majoritaire (pureté, matrice de confusion, sujet 3.b) -> CSV.
+// Dépendances : common (dataset, normalization), evaluation (metrics), kmeans.
+// Auteur : Ales Ferhani.
 //
 // Usage : ./build/run_kmeans <dossier_data> <nbClasses>     (à lancer depuis la racine du dépôt)
 //
@@ -12,6 +17,7 @@
 // 12 ou 18 classes n'écrase pas les résultats à 6 classes) :
 //   results/kmeans_scores_<C>c.csv : method,init,normalized,nbClasses,sse,purity,accuracy
 //   results/kmeans_confusion_<METHODE>_<raw|zscore>_<C>c.csv : matrices de confusion (k-means++)
+
 #include <exception>
 #include <fstream>
 #include <iomanip>
@@ -29,8 +35,10 @@ namespace {
 
 // Paramètres des expériences (identiques pour toutes les méthodes)
 const int kMaxIterations = 100;  // largement suffisant : convergence en < 20 tours en pratique
-const int kNbRuns = 10;          // lancements de bestOfRuns
+const int kNbRuns = 10;          // lancements de bestOfRuns (le k-means trouve un minimum local)
 const unsigned kSeed = 0;        // graines 0..9 -> résultats reproductibles
+// Grille : 5 méthodes x 2 normalisations (raw, zscore) x 2 initialisations
+// (random, kmeans++) = 20 lignes dans kmeans_scores_<C>c.csv.
 
 std::string initName(rf::KMeansInit init) {
     return init == rf::KMeansInit::RandomSamples ? "random" : "kmeans++";

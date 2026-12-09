@@ -1,11 +1,21 @@
 // apps/run_vote.cpp
-// Expériences du vote majoritaire (étapes 2.c, 3 et 4 du sujet).
+// Expériences du vote majoritaire (étapes 2.c, 3 et 4 du sujet : vote des méthodes,
+// protocoles 3.a / 4.a, métriques 3.b, courbe P/R 3.c, 6/12/18 classes 4.b).
+// Chaîne : lecture des 5 méthodes -> même découpage d'indices pour toutes ->
+// normalisation par méthode (sur l'apprentissage) -> vote -> métriques -> CSV.
+// Dépendances : common (dataset, normalization), evaluation (split, metrics,
+// pr_curve), vote (donc knn).
+// Auteur : Ghiles Djennad.
 // Usage : run_vote <dossier_data> <nbClasses> [dossier_resultats]
 //
 // Produit dans le dossier de résultats (par défaut "results") :
 //   vote_scores_<C>c.csv       une ligne par jury, configuration et protocole
+//                              (jury,distance,k,normalized,protocol,nbClasses,accuracy,macroF,auc)
 //   vote_confusion_<C>c.csv    matrice de confusion du vote à 5 méthodes (meilleure config)
 //   vote_pr_<C>c.csv           courbe précision/rappel (K = 12, classement de Borda)
+// Grille : 3 jurys x 2 distances x 2 valeurs de k x 2 normalisations x 3 protocoles
+// = 72 lignes.
+
 #include <algorithm>
 #include <fstream>
 #include <iostream>
@@ -24,6 +34,9 @@ using namespace rf;
 namespace {
 
 // ---- Paramètres des expériences (un seul endroit à modifier) ----
+// Grille plus petite que run_knn : k limité à 1 et 3 (avec le kNN seul, le
+// meilleur k est toujours petit, et chaque évaluation fait tourner un kNN par méthode).
+// Protocoles, K et graines identiques à run_knn, pour comparer vote et méthodes seules.
 const std::vector<int> kValues = {1, 3};
 const std::vector<double> kDistances = {1.0, 2.0};  // L1, L2
 const std::vector<bool> kNormalizations = {false, true};
@@ -86,6 +99,7 @@ Result evaluate(const std::vector<Dataset>& dataByMethod, const Config& config,
             testByMethod.push_back(test);
         }
 
+        // Un kNN par méthode du jury, tous avec la même configuration (k, distance)
         const std::vector<KnnClassifier> classifiers(
             dataByMethod.size(), KnnClassifier(config.k, distanceLp(config.p)));
         MajorityVoteClassifier vote(classifiers);
@@ -101,6 +115,8 @@ Result evaluate(const std::vector<Dataset>& dataByMethod, const Config& config,
             const int trueLabel = testByMethod.front()[t].label;
             result.confusion.add(trueLabel, vote.predict(query));
 
+            // N_u = formes de la classe dans l'apprentissage (11 en LOO, 9 en 4-fold,
+            // 6 en holdout) ; le classement est celui de la fusion de Borda
             const int nbRelevant = static_cast<int>(
                 std::count(trainLabels.begin(), trainLabels.end(), trueLabel));
             curves.push_back(precisionRecallAtK(vote.rankLabels(query), trueLabel,
@@ -111,6 +127,8 @@ Result evaluate(const std::vector<Dataset>& dataByMethod, const Config& config,
     return result;
 }
 
+// Les 3 protocoles, avec les mêmes graines que run_knn : loo, kfold4 (graine 42),
+// holdout50x10 (graines 42 à 51). Les labels sont communs aux méthodes alignées.
 std::vector<std::pair<std::string, std::vector<Split>>> makeProtocols(const std::vector<int>& labels) {
     std::vector<Split> holdouts;
     for (int r = 0; r < kHoldoutRepeats; ++r) {
@@ -164,6 +182,8 @@ int main(int argc, char* argv[]) {
                                    << r.confusion.macroFMeasure() << ','
                                    << areaUnderCurve(r.prCurve) << '\n';
 
+                            // Meilleure config = meilleur taux en leave-one-out ; à égalité,
+                            // la première dans l'ordre des boucles (même règle que run_knn)
                             if (protocolName == "loo" && r.confusion.accuracy() > bestAccuracy) {
                                 bestAccuracy = r.confusion.accuracy();
                                 best = config;
