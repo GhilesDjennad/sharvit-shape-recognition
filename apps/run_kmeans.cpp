@@ -8,9 +8,10 @@
 // Pas de découpage apprentissage / test : le k-means n'utilise pas les labels pour apprendre.
 // Les labels ne servent qu'à l'évaluation (pureté, taux de reconnaissance).
 //
-// Sorties :
-//   results/kmeans_scores.csv : method,init,normalized,nbClasses,sse,purity,accuracy
-//   results/kmeans_confusion_<METHODE>_<raw|zscore>.csv : matrices de confusion (k-means++)
+// Sorties (<C> = nbClasses, comme dans run_knn et run_vote : un lancement avec
+// 12 ou 18 classes n'écrase pas les résultats à 6 classes) :
+//   results/kmeans_scores_<C>c.csv : method,init,normalized,nbClasses,sse,purity,accuracy
+//   results/kmeans_confusion_<METHODE>_<raw|zscore>_<C>c.csv : matrices de confusion (k-means++)
 #include <exception>
 #include <fstream>
 #include <iomanip>
@@ -30,7 +31,6 @@ namespace {
 const int kMaxIterations = 100;  // largement suffisant : convergence en < 20 tours en pratique
 const int kNbRuns = 10;          // lancements de bestOfRuns
 const unsigned kSeed = 0;        // graines 0..9 -> résultats reproductibles
-const std::string kScoresPath = "results/kmeans_scores.csv";
 
 std::string initName(rf::KMeansInit init) {
     return init == rf::KMeansInit::RandomSamples ? "random" : "kmeans++";
@@ -66,15 +66,16 @@ Experiment runExperiment(const rf::Dataset& data, rf::Method method, rf::KMeansI
 }
 
 // Une matrice de confusion par méthode et par normalisation, en k-means++ :
-// results/kmeans_confusion_<METHODE>_<raw|zscore>.csv
+// results/kmeans_confusion_<METHODE>_<raw|zscore>_<C>c.csv
 // (la normalisation change trop les résultats pour n'en garder qu'une)
-void writeConfusionFiles(const std::vector<Experiment>& experiments) {
+// suffix = "_<C>c.csv", construit dans main() à partir de nbClasses
+void writeConfusionFiles(const std::vector<Experiment>& experiments, const std::string& suffix) {
     for (const Experiment& e : experiments) {
         if (e.init != rf::KMeansInit::KMeansPlusPlus) {
             continue;
         }
         const std::string path = "results/kmeans_confusion_" + rf::methodName(e.method) +
-                                 (e.normalized ? "_zscore" : "_raw") + ".csv";
+                                 (e.normalized ? "_zscore" : "_raw") + suffix;
         e.confusion.writeCsv(path);
     }
 }
@@ -129,6 +130,10 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    // Suffixe des fichiers de résultats, comme dans run_knn et run_vote : "_6c.csv", "_12c.csv"...
+    const std::string suffix = "_" + std::to_string(nbClasses) + "c.csv";
+    const std::string scoresPath = "results/kmeans_scores" + suffix;
+
     try {
         std::vector<Experiment> experiments;
         for (rf::Method method : rf::kAllMethods) {
@@ -150,10 +155,11 @@ int main(int argc, char* argv[]) {
         std::cout << "k-means, " << nbClasses << " classes, k = " << nbClasses
                   << ", meilleur J_e sur " << kNbRuns << " lancements\n\n";
         printTable(experiments);
-        writeScoresCsv(experiments, nbClasses, kScoresPath);
-        std::cout << "\nScores ecrits dans " << kScoresPath << '\n';
-        writeConfusionFiles(experiments);
-        std::cout << "Matrices de confusion (k-means++) : results/kmeans_confusion_<METHODE>_<raw|zscore>.csv\n";
+        writeScoresCsv(experiments, nbClasses, scoresPath);
+        std::cout << "\nScores ecrits dans " << scoresPath << '\n';
+        writeConfusionFiles(experiments, suffix);
+        std::cout << "Matrices de confusion (k-means++) : results/kmeans_confusion_<METHODE>_<raw|zscore>"
+                  << suffix << '\n';
     } catch (const std::exception& error) {
         std::cerr << "Erreur : " << error.what() << '\n';
         return 1;
