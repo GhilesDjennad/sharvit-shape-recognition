@@ -1,3 +1,10 @@
+// tests/test_dataset.cpp
+// Tests de la lecture des données (common/dataset, sujet étape 1) : noms des
+// méthodes, chemins des fichiers, lecture d'un fichier, et chargement des vraies
+// données de data/ (le test est lancé depuis la racine du dépôt, voir CMakeLists.txt).
+// Dépendances : test_framework.hpp, common/dataset.
+// Auteur : Ghiles Djennad.
+
 #include "test_framework.hpp"
 #include "common/dataset.hpp"
 
@@ -39,6 +46,7 @@ static std::string writeTempFile(const std::string& name, const std::string& con
     return name;
 }
 
+// Lecture : une valeur par ligne, fins de ligne CRLF, et 3 erreurs (fichier absent, vide, texte)
 static void testReadFeatureFile() {
     // Format des vrais fichiers : une valeur par ligne
     std::string path = writeTempFile("tmp_ok.txt", "0.5\n1.25\n-3\n");
@@ -66,6 +74,7 @@ static void testReadFeatureFile() {
 // Les tests sont lancés depuis la racine du projet (WORKING_DIRECTORY du CMake)
 static const std::string kDataDir = "data";
 
+// Vraies données : dimension de chaque méthode (36, 18, 100, 29, 20) et 72 / 216 formes
 static void testLoadDatasetSizes() {
     // Taille attendue de chaque méthode (vérifiée sur les 216 fichiers)
     CHECK(loadDataset(kDataDir, Method::ART, 6).front().features.size() == 36);
@@ -78,6 +87,7 @@ static void testLoadDatasetSizes() {
     CHECK(loadDataset(kDataDir, Method::ART, 18).size() == 216);
 }
 
+// INVARIANT : formes triées par classe puis par numéro (l'élément 13 est s02n002)
 static void testLoadDatasetOrder() {
     Dataset data = loadDataset(kDataDir, Method::ART, 6);
     // Ordre : classe puis échantillon -> l'élément 13 est s02n002
@@ -87,6 +97,7 @@ static void testLoadDatasetOrder() {
     CHECK(data[71].label == 5 && data[71].index == 12);
 }
 
+// labelsOf : 72 labels en 6 classes, de 0 (classe 1) à 5 (classe 6)
 static void testLabelsOf() {
     std::vector<int> labels = labelsOf(loadDataset(kDataDir, Method::SA, 6));
     CHECK(labels.size() == 72);

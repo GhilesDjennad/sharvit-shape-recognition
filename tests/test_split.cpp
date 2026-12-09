@@ -1,5 +1,8 @@
 // tests/test_split.cpp
 // Tests des découpages apprentissage / test sur des labels inventés.
+// Sujet 3.a. Dépendances : test_framework.hpp, evaluation/split (common/dataset).
+// Auteur : Ales Ferhani.
+
 #include "test_framework.hpp"
 #include "evaluation/split.hpp"
 
@@ -45,10 +48,12 @@ int countClass(const std::vector<int>& idx, const std::vector<int>& labels, int 
     return n;
 }
 
+// true si les deux découpages ont exactement les mêmes indices
 bool sameSplit(const rf::Split& a, const rf::Split& b) {
     return a.trainIdx == b.trainIdx && a.testIdx == b.testIdx;
 }
 
+// LOO : n découpages, 1 forme testée chacun, partition de {0..n-1} ; exemple n = 4 fait à la main
 void testLeaveOneOut() {
     const int n = 5;
     std::vector<rf::Split> splits = rf::leaveOneOut(n);
@@ -67,6 +72,7 @@ void testLeaveOneOut() {
     CHECK_THROWS(rf::leaveOneOut(0));
 }
 
+// 4-fold sur 6 classes x 12 : 18 formes en test par paquet, 3 par classe, chacune testée une fois
 void testStratifiedKFold() {
     const std::vector<int> labels = makeLabels(6, 12);  // N = 72
     const int n = static_cast<int>(labels.size());
@@ -91,6 +97,7 @@ void testStratifiedKFold() {
     }
 }
 
+// Même graine -> même découpage ; graines différentes -> découpages différents
 void testStratifiedKFoldSeed() {
     const std::vector<int> labels = makeLabels(6, 12);
     std::vector<rf::Split> a = rf::stratifiedKFold(labels, 4, 7);
@@ -112,6 +119,7 @@ void testStratifiedKFoldSeed() {
     CHECK(oneDiffers);
 }
 
+// Classes non divisibles par p (2 x 5, p = 2) : 5 formes par paquet grâce au compteur continu
 void testStratifiedKFoldUnevenClasses() {
     // 2 classes de 5 éléments, p = 2 : 10 / 2 = 5 par paquet grâce au compteur continu
     const std::vector<int> labels = makeLabels(2, 5);
@@ -128,6 +136,7 @@ void testStratifiedKFoldUnevenClasses() {
     }
 }
 
+// Erreurs : p < 2, classe plus petite que p, label négatif, labels vides
 void testStratifiedKFoldErrors() {
     const std::vector<int> labels = makeLabels(3, 4);
     CHECK_THROWS(rf::stratifiedKFold(labels, 1, 0));    // au moins 2 paquets
@@ -136,6 +145,7 @@ void testStratifiedKFoldErrors() {
     CHECK_THROWS(rf::stratifiedKFold({}, 2, 0));        // labels vides
 }
 
+// Holdout 50/50 : 6 / 6 par classe ; ratio 0,7 sur 12 -> 8 / 4 (arrondi de 8,4) ; reproductibilité
 void testStratifiedHoldout() {
     const std::vector<int> labels = makeLabels(6, 12);
     rf::Split split = rf::stratifiedHoldout(labels, 0.5, 3);
@@ -159,6 +169,7 @@ void testStratifiedHoldout() {
                      rf::stratifiedHoldout(labels, 0.5, 4)));
 }
 
+// Bornes : au moins 1 forme de chaque côté par classe ; ratios et classes invalides refusés
 void testStratifiedHoldoutLimits() {
     const std::vector<int> labels = makeLabels(6, 12);
     // Ratio 0,05 : 0,6 -> arrondi à 1, et on garde au moins 1 forme par classe en apprentissage
@@ -174,6 +185,7 @@ void testStratifiedHoldoutLimits() {
     CHECK_THROWS(rf::stratifiedHoldout({0, 0, 1}, 0.5, 0));  // classe 1 : un seul élément
 }
 
+// subset : ordre de idx respecté, liste vide, indices hors bornes refusés
 void testSubset() {
     rf::Dataset data;
     for (int i = 0; i < 4; ++i) {

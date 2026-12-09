@@ -1,3 +1,9 @@
+// tests/test_distance.cpp
+// Tests des distances L1, L2 et Lp (common/distance) sur des valeurs calculées
+// à la main, et vérification des propriétés d'une distance.
+// Dépendances : test_framework.hpp, common/distance.
+// Auteur : Ghiles Djennad.
+
 #include "test_framework.hpp"
 #include "common/distance.hpp"
 

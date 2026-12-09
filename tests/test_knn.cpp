@@ -1,3 +1,9 @@
+// tests/test_knn.cpp
+// Tests du kNN (sujet 2.a) sur de petits jeux 1D / 2D construits à la main :
+// vote majoritaire, règle d'égalité, classement complet, choix de la distance.
+// Dépendances : test_framework.hpp, knn (common/dataset, common/distance).
+// Auteur : Ghiles Djennad.
+
 #include "test_framework.hpp"
 #include "knn/knn.hpp"
 
@@ -102,6 +108,7 @@ static void testKLargerThanTrainingSet() {
     CHECK(knn.predict({0.5, 0.5}) == 0);
 }
 
+// Erreurs : k = 0, predict() avant fit(), base d'apprentissage vide
 static void testErrors() {
     CHECK_THROWS(KnnClassifier(0, euclidean));
     KnnClassifier knn(1, euclidean);

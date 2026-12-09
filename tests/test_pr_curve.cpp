@@ -1,5 +1,8 @@
 // tests/test_pr_curve.cpp
 // Tests de la courbe précision / rappel et de l'AUC sur des classements inventés.
+// Sujet 3.c. Dépendances : test_framework.hpp, evaluation/pr_curve.
+// Auteur : Ales Ferhani.
+
 #include "test_framework.hpp"
 #include "evaluation/pr_curve.hpp"
 
@@ -19,6 +22,7 @@ double f1AtK(const std::vector<rf::PRPoint>& curve) {
     return (p + r == 0.0) ? 0.0 : 2.0 * p * r / (p + r);
 }
 
+// Exemple fait à la main (N_u = 4, K = 6) : précisions, rappels, AUC = 0,835, F1 = 0,80
 void testExampleSection7() {
     // Requête de classe 0, N_u = 4, K = 6, classement ✔ ✔ ✘ ✔ ✘ ✔
     const std::vector<int> ranked = {0, 0, 5, 0, 3, 0, 2, 2};  // plus long que K : on coupe
@@ -36,6 +40,7 @@ void testExampleSection7() {
     CHECK_NEAR(f1AtK(curve), 0.80, kEps);                // P = 4/6, R = 1
 }
 
+// Classement parfait en LOO (N_u = 11, K = 12) : précision 1 jusqu'au rang 11, puis 11/12 ; AUC = 1
 void testPerfectRankingLeaveOneOut() {
     // En LOO, la requête est retirée : N_u = 11. Classement parfait sur K = 12 :
     // 11 bonnes réponses, puis forcément une forme d'une autre classe.
@@ -54,6 +59,7 @@ void testPerfectRankingLeaveOneOut() {
     CHECK_NEAR(rf::areaUnderCurve(curve), 1.0, kEps);  // la chute finale est verticale
 }
 
+// Aucun pertinent dans les K premiers : précision, rappel et AUC nuls
 void testWorstRanking() {
     // Aucun pertinent parmi les K premiers : tout vaut 0
     const std::vector<int> ranked = {1, 1, 2, 2};
@@ -65,6 +71,7 @@ void testWorstRanking() {
     CHECK_NEAR(rf::areaUnderCurve(curve), 0.0, kEps);
 }
 
+// Rappel bloqué à 0,5 : l'aire s'arrête là (0,5), sans extrapolation ; courbe vide -> 0
 void testNoExtrapolation() {
     // N_u = 4 mais seuls 2 pertinents dans les K = 2 premiers : le rappel s'arrête à 0,5.
     // Aire = 0,5 x 1 = 0,5 (pas d'extrapolation jusqu'au rappel 1)
@@ -74,6 +81,7 @@ void testNoExtrapolation() {
     CHECK_NEAR(rf::areaUnderCurve({}), 0.0, kEps);  // courbe vide : aire nulle
 }
 
+// Moyenne rang par rang de deux courbes, calculée à la main ; erreurs de longueur et liste vide
 void testAverageCurve() {
     // K = 2, N_u = 2 : requête A ✔✔, requête B ✘✔
     std::vector<rf::PRPoint> a = rf::precisionRecallAtK({0, 0}, 0, 2, 2);
@@ -94,6 +102,7 @@ void testAverageCurve() {
     CHECK_THROWS(rf::averageCurve({}));            // aucune courbe
 }
 
+// Garde-fous : plus de pertinents que N_u, classement trop court, K ou N_u <= 0, rappel décroissant
 void testErrors() {
     const std::vector<int> ranked = {0, 0, 0, 0, 1, 1};
     // 4 pertinents trouvés mais nbRelevant = 3 : requête non retirée en LOO, par exemple
@@ -107,6 +116,7 @@ void testErrors() {
     CHECK_THROWS(rf::areaUnderCurve(bad));
 }
 
+// writeCurveCsv : en-tête, 6 décimales, pas de point (0, 1) ; exception si le dossier n'existe pas
 void testWriteCurveCsv() {
     std::vector<rf::PRPoint> curve = rf::precisionRecallAtK({0, 1, 0}, 0, 2, 3);
     const std::string path = "test_pr_curve.csv";

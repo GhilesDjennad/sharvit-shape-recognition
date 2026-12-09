@@ -1,4 +1,11 @@
 // tests/test_framework.hpp
+// Mini-framework de test commun à tous les tests (aucune dépendance externe,
+// pas de GoogleTest). Chaque tests/test_xxx.cpp devient un exécutable
+// enregistré dans CTest ; son main se termine par return testResult(),
+// qui renvoie 0 si toutes les vérifications passent.
+// Dépendances : bibliothèque standard uniquement.
+// Auteur : Ghiles Djennad.
+
 #pragma once
 // Mini-framework de test maison : aucune installation nécessaire.
 #include <cmath>

@@ -1,5 +1,8 @@
 // tests/test_kmeans.cpp
 // Tests du k-means sur de petites données inventées dont on connaît la réponse.
+// Sujet 2.b. Dépendances : test_framework.hpp, kmeans, evaluation/metrics.
+// Auteur : Ales Ferhani.
+
 #include "test_framework.hpp"
 #include "kmeans/kmeans.hpp"
 #include "evaluation/metrics.hpp"
@@ -55,6 +58,7 @@ bool noEmptyCluster(const rf::KMeansResult& r, int k) {
     return true;
 }
 
+// Exemple 1D de l'annexe, plusieurs graines : {1,2,3} / {10,11,12}, centres 2 et 11, J_e = 4
 void testExample1D() {
     const rf::Dataset data = example1D();
     // Quelle que soit l'initialisation, on doit trouver {1,2,3} / {10,11,12}, J_e = 4
@@ -77,6 +81,7 @@ void testExample1D() {
     }
 }
 
+// Même graine -> même affectation, mêmes centres, même nombre d'itérations
 void testReproducible() {
     const rf::Dataset data = makeDataset({{0, 0}, {1, 0}, {0, 1}, {5, 5}, {6, 5}, {5, 6}, {9, 0}, {9, 1}});
     rf::KMeansResult a = rf::kmeans(data, 3, 100, 123);
@@ -87,6 +92,7 @@ void testReproducible() {
     CHECK_NEAR(a.sse, b.sse, kEps);
 }
 
+// Labels différents -> résultat identique : le k-means n'utilise pas les labels
 void testLabelsNotUsed() {
     // Mêmes points, labels différents : le k-means doit donner exactement la même chose
     const std::vector<rf::Features> points = {{1}, {2}, {3}, {10}, {11}, {12}};
@@ -96,6 +102,7 @@ void testLabelsNotUsed() {
     CHECK_NEAR(a.sse, b.sse, kEps);
 }
 
+// Cas limites : k = n (J_e = 0), k = 1 (centre 6,5, J_e = 125,5), maxIterations = 1
 void testLimitCases() {
     const rf::Dataset data = example1D();
 
@@ -115,6 +122,7 @@ void testLimitCases() {
     CHECK_NEAR(early.sse, recomputeSse(data, early), kEps);
 }
 
+// Paramètres invalides refusés : k <= 0, k > n, maxIterations <= 0, dataset vide, dimensions différentes
 void testErrors() {
     const rf::Dataset data = example1D();
     CHECK_THROWS(rf::kmeans(data, 0, 100, 0));             // k <= 0
@@ -124,6 +132,7 @@ void testErrors() {
     CHECK_THROWS(rf::kmeans(makeDataset({{1, 2}, {3}}), 1, 100, 0));  // dimensions différentes
 }
 
+// k-means++ sur l'exemple de l'annexe : même partition et J_e = 4
 void testKMeansPlusPlus1D() {
     // Même résultat que l'init aléatoire sur l'exemple de l'annexe
     const rf::Dataset data = example1D();
@@ -136,6 +145,7 @@ void testKMeansPlusPlus1D() {
     }
 }
 
+// Une forme de poids D^2 = 0 n'est jamais tirée : {0,0,0,5} donne toujours {0,0,0} / {5}
 void testKMeansPlusPlusNeverPicksZeroWeight() {
     // {0, 0, 0, 5}, k = 2. Si le 1er centre est 0, les autres 0 ont D = 0 :
     // seul 5 peut être tiré. Si le 1er centre est 5, le 2e est forcément un 0.
@@ -151,6 +161,7 @@ void testKMeansPlusPlusNeverPicksZeroWeight() {
     }
 }
 
+// Somme des D^2 nulle : tirage uniforme parmi les formes non choisies, J_e = 0
 void testKMeansPlusPlusAllIdentical() {
     // 4 points identiques, k = 2 : après le 1er centre, la somme des D^2 vaut 0.
     // Le tirage proportionnel est impossible -> tirage uniforme parmi les non choisis.
@@ -170,6 +181,7 @@ void testKMeansPlusPlusAllIdentical() {
     CHECK_NEAR(r.sse, 0.0, kEps);
 }
 
+// Deux nuages 2D séparés : un cluster par nuage, J_e = 8 x 0,5 = 4
 void testKMeansPlusPlusTwoClouds() {
     // Deux nuages 2D bien séparés : chaque nuage forme un cluster
     const rf::Dataset data = makeDataset({{0, 0}, {1, 0}, {0, 1}, {1, 1},
@@ -185,6 +197,7 @@ void testKMeansPlusPlusTwoClouds() {
     }
 }
 
+// k-means++ : même graine -> même résultat
 void testKMeansPlusPlusReproducible() {
     const rf::Dataset data = makeDataset({{0, 0}, {1, 0}, {0, 1}, {5, 5}, {6, 5}, {5, 6}, {9, 0}, {9, 1}});
     rf::KMeansResult a = rf::kmeans(data, 3, 100, 77, rf::KMeansInit::KMeansPlusPlus);
@@ -193,6 +206,7 @@ void testKMeansPlusPlusReproducible() {
     CHECK(a.centroids == b.centroids);
 }
 
+// Cluster vide (deux centres initiaux identiques) réparé : {0,0,0} / {10} pour toutes les graines
 void testEmptyClusterRandomInit() {
     // {0, 0, 0, 10}, k = 2, init aléatoire : environ une graine sur deux tire deux 0
     // comme centres. Tout va alors dans le cluster 0 et le cluster 1 est vide :
@@ -209,6 +223,7 @@ void testEmptyClusterRandomInit() {
     }
 }
 
+// Points identiques : réparation + règle d'égalité, pas d'oscillation (< 100 itérations)
 void testEmptyClusterIdenticalPoints() {
     // 4 points identiques, k = 2 : sans réparation, tout irait dans le cluster 0.
     // Avec réparation + "on reste dans son cluster en cas d'égalité", l'algorithme
@@ -239,6 +254,7 @@ rf::Dataset localMinimumDataset() {
     return makeDataset({{0}, {1}, {2}, {10}, {11}, {12}, {20}, {21}, {22}, {40}});
 }
 
+// bestOfRuns garde le plus petit J_e des graines seed..seed+nbRuns-1, et le premier qui l'atteint
 void testBestOfRunsKeepsSmallestSse() {
     const rf::Dataset data = localMinimumDataset();
     const unsigned seed = 0;
@@ -260,6 +276,7 @@ void testBestOfRunsKeepsSmallestSse() {
     CHECK(best.assignment == firstBest.assignment);    // et le PREMIER lancement qui l'atteint
 }
 
+// Avec assez de lancements, on sort du minimum local (276,75) : J_e = 156
 void testBestOfRunsFindsGlobalMinimum() {
     // Avec assez de lancements, on sort du minimum local (276,75) : J_e = 156
     const rf::Dataset data = localMinimumDataset();
@@ -274,6 +291,7 @@ void testBestOfRunsFindsGlobalMinimum() {
     }
 }
 
+// nbRuns = 1 équivaut à un seul kmeans ; reproductibilité ; nbRuns <= 0 et k > n refusés
 void testBestOfRunsSingleRunAndErrors() {
     const rf::Dataset data = localMinimumDataset();
     // nbRuns = 1 : identique à un seul appel de kmeans avec la même graine
@@ -313,11 +331,13 @@ std::vector<int> repeat(int label, int n) {
     return std::vector<int>(n, label);
 }
 
+// Concatène deux listes de labels
 std::vector<int> concat(std::vector<int> a, const std::vector<int>& b) {
     a.insert(a.end(), b.begin(), b.end());
     return a;
 }
 
+// 3 clusters calculés à la main : classes majoritaires 0, 1, 2 et pureté (10 + 9 + 9) / 36 = 0,778
 void testPurityExampleSection7() {
     // Oiseau = 0, Clé = 1, Tortue = 2 ; N = 36
     //   A : 10 O, 2 C     B : 9 C, 3 T     C : 2 O, 1 C, 9 T
@@ -331,6 +351,7 @@ void testPurityExampleSection7() {
     CHECK_NEAR(rf::purity(r, data, 3), 28.0 / 36.0, kEps);
 }
 
+// Deux clusters de même classe majoritaire : pureté 5/7, taux de la matrice = pureté
 void testSameMajorityClassAndAccuracyEqualsPurity() {
     // Piège : deux clusters ont la même classe majoritaire (0) ; la classe 1 n'est jamais prédite
     //   cluster 0 : 3 x classe 0, 1 x classe 1     cluster 1 : 2 x classe 0, 1 x classe 2
@@ -351,6 +372,7 @@ void testSameMajorityClassAndAccuracyEqualsPurity() {
     CHECK_NEAR(m.precision(2), 0.0, kEps);  // classe 2 non plus
 }
 
+// Égalité dans un cluster -> plus petite classe ; cluster vide -> -1, ignoré dans la pureté
 void testMajorityTieAndEmptyCluster() {
     // Cluster 0 : 2 x classe 1, 2 x classe 0 -> égalité -> plus petite classe (0)
     // Cluster 1 : vide -> -1 ; ne compte pas dans la pureté
@@ -360,6 +382,7 @@ void testMajorityTieAndEmptyCluster() {
     CHECK_NEAR(rf::purity(r, data, 3), 3.0 / 5.0, kEps);  // (2 + 0 + 1) / 5
 }
 
+// Deux nuages 2D étiquetés : le k-means retrouve les classes, pureté = 1
 void testPurityEndToEnd() {
     // Deux nuages 2D bien séparés, labels 0 et 1 : k-means retrouve les classes, pureté = 1
     const rf::Dataset data = makeDataset({{0, 0}, {1, 0}, {0, 1}, {1, 1},
@@ -372,6 +395,7 @@ void testPurityEndToEnd() {
     CHECK(clusterClass[r.assignment[4]] == 1);
 }
 
+// Erreurs : nbClasses <= 0, label hors bornes, affectation de mauvaise taille, cluster hors bornes
 void testPurityErrors() {
     rf::Dataset data;
     rf::KMeansResult r = makeResult({{0, 1}, {1}}, data);

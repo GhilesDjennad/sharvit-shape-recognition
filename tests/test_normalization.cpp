@@ -1,3 +1,9 @@
+// tests/test_normalization.cpp
+// Tests du z-score (common/normalization) : moyenne et écart-type calculés à la main,
+// composantes constantes mises à 0, paramètres de l'apprentissage appliqués au test.
+// Dépendances : test_framework.hpp, common/normalization.
+// Auteur : Ghiles Djennad.
+
 #include "test_framework.hpp"
 #include "common/normalization.hpp"
 
@@ -67,6 +73,7 @@ static void testDoesNotModifyInput() {
     CHECK_NEAR(train[0].features[0], 1.0, kEps);
 }
 
+// Erreurs : base d'apprentissage vide, vecteur de taille incompatible
 static void testErrors() {
     CHECK_THROWS(fitNormalizer(Dataset{}));
     const Normalizer n = fitNormalizer(makeDataset({{1, 2}, {3, 4}}));

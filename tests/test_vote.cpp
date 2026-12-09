@@ -1,3 +1,9 @@
+// tests/test_vote.cpp
+// Tests du vote majoritaire (sujet 2.c) : unanimité, majorité, égalité départagée
+// par Borda (calcul à la main), classement fusionné, vérification de l'alignement.
+// Dépendances : test_framework.hpp, vote (knn, common).
+// Auteur : Ghiles Djennad.
+
 #include "test_framework.hpp"
 #include "vote/majority_vote.hpp"
 
@@ -69,6 +75,7 @@ static std::vector<Dataset> tieMethods() {
     };
 }
 
+// Égalité 1 voix contre 1 départagée par Borda : la classe 1 gagne (calcul ci-dessus)
 static void testTieBrokenByBorda() {
     MajorityVoteClassifier vote(makeClassifiers(2));
     vote.fit(tieMethods());

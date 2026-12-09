@@ -1,5 +1,9 @@
 // tests/test_metrics.cpp
-// Tests de ConfusionMatrix sur de petits exemples calculés à la main (CLAUDE.md, section 7).
+// Tests de ConfusionMatrix sur de petits exemples calculés à la main.
+// (Les fonctions "...Section7" reprennent les exemples de référence préparés par le binôme.)
+// Sujet 3.b. Dépendances : test_framework.hpp, evaluation/metrics.
+// Auteur : Ales Ferhani.
+
 #include "test_framework.hpp"
 #include "evaluation/metrics.hpp"
 
@@ -26,13 +30,14 @@ rf::ConfusionMatrix makeMatrix(const int counts[3][3]) {
     return m;
 }
 
-// Exemple de la section 7 : Oiseau (0), Clé (1), Tortue (2), N = 36
+// Exemple de référence : Oiseau (0), Clé (1), Tortue (2), N = 36
 //         O   C   T
 //   O    10   1   1
 //   C     2   9   1
 //   T     0   1  11
 const int kExample[3][3] = {{10, 1, 1}, {2, 9, 1}, {0, 1, 11}};
 
+// Matrice 3x3 (N = 36) : Trec, P, R, F1 et F1 macro comparés aux valeurs calculées à la main
 void testExampleSection7() {
     rf::ConfusionMatrix m = makeMatrix(kExample);
 
@@ -63,6 +68,7 @@ void testExampleSection7() {
     CHECK_NEAR(m.macroFMeasure(), 0.832, kEps);
 }
 
+// Classe jamais prédite : précision 0/0 -> 0 (pas de NaN), rappel et F1 nuls
 void testClassNeverPredicted() {
     // La classe 2 existe (2 échantillons) mais n'est jamais prédite :
     // précision = 0/0 -> 0 (et non NaN), rappel = 0/2 = 0, F1 = 0
@@ -84,6 +90,7 @@ void testClassNeverPredicted() {
     CHECK_NEAR(m.accuracy(), 0.5, kEps);
 }
 
+// Matrice vide : tous les critères valent 0, sans division par zéro
 void testEmptyMatrix() {
     // Aucune prédiction : tout vaut 0, pas de division par zéro
     rf::ConfusionMatrix m(4);
@@ -95,6 +102,7 @@ void testEmptyMatrix() {
     CHECK(!std::isnan(m.macroFMeasure()));
 }
 
+// Classifieur parfait (diagonale seule) : Trec = P = R = F1 = 1
 void testPerfectClassifier() {
     // Diagonale seule : Trec = P = R = F1 = 1
     rf::ConfusionMatrix m(2);
@@ -108,6 +116,7 @@ void testPerfectClassifier() {
     CHECK_NEAR(m.macroFMeasure(), 1.0, kEps);
 }
 
+// Labels hors de [0, C[ refusés par exception, et jamais comptés
 void testInvalidLabels() {
     // Labels à partir de 0 : avec 3 classes, seuls 0, 1, 2 sont valides
     CHECK_THROWS(rf::ConfusionMatrix(0));
@@ -122,6 +131,7 @@ void testInvalidLabels() {
     CHECK(m.total() == 0);       // un add refusé ne doit rien compter
 }
 
+// print : classes affichées à partir de 1, Trec et N présents dans le texte
 void testPrint() {
     // print affiche les classes à partir de 1 et le taux de reconnaissance
     rf::ConfusionMatrix m = makeMatrix(kExample);
@@ -132,6 +142,7 @@ void testPrint() {
     CHECK(text.find("N = 36") != std::string::npos);
 }
 
+// writeCsv : en-tête et lignes exactes ; exception si le dossier n'existe pas
 void testWriteCsv() {
     rf::ConfusionMatrix m = makeMatrix(kExample);
     const std::string path = "test_metrics_confusion.csv";
